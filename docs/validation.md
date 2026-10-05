@@ -4,9 +4,9 @@
 
 JDK 23, Gradle 8.13, Android SDK 35, круглый Wear OS Android 11/API 30 эмулятор `HermesWear_API30`, 320×320, density 240, `ro.emulator.circular=true`. Использовался только `emulator-5554`; подключённый посторонний планшет не изменялся.
 
-Финальный запуск `:core:test :app:assembleDebug :app:lintDebug :app:connectedDebugAndroidTest` завершился `BUILD SUCCESSFUL`. 16 JVM тестов, 6 Python tests, 1 JavaScript QR validation и 1 комплексный Android UI сценарий прошли. Android lint: 0 errors; остаются предупреждения о новых версиях зависимостей, стиле API/Modifier и сохранённых upstream исходниках.
+Финальный запуск `:core:test :app:assembleDebug :app:lintDebug :app:connectedDebugAndroidTest` завершился `BUILD SUCCESSFUL`. 17 JVM тестов, 6 Python tests, 1 JavaScript QR validation и 1 комплексный Android UI сценарий прошли. Android lint: 0 errors; остаются предупреждения о новых версиях зависимостей, стиле API/Modifier и сохранённых upstream исходниках.
 
-JVM проверки используют настоящий loopback HTTP/WebSocket: разрешённые адреса, отсутствие credentials в QR/URL, prefix proxy, TLS/redirect policy, OAuth state/tickets/refresh, реальные JSON-RPC ответы, ошибки и disconnect, скрытая история, inflight, pending approval, отмена, разделение interim и сохранение delta при пустом завершении. Android UI fixture проверяет подключение, отправку/stream, choices approvals, модель `name/arg`, rewrite по `row_id`, исходный сервер для credentials, пересоздание Activity, отмену device Job, reconnect с durable session и нативный PTY вывод/ввод/resize.
+JVM проверки используют настоящий loopback HTTP/WebSocket: разрешённые адреса, отсутствие credentials в QR/URL, prefix proxy, TLS/redirect policy, OAuth state, реальные JSON-RPC ответы, ошибки и disconnect, скрытая история, inflight, pending approval, отмена, разделение interim и сохранение delta при пустом завершении. Android UI fixture проверяет подключение, отправку/stream, choices approvals, модель `name/arg`, rewrite по `row_id`, исходный сервер для credentials, пересоздание Activity, отмену device Job, reconnect с durable session и нативный PTY вывод/ввод/resize.
 
 На эмуляторе отсутствует системный WebView (`webviewupdate` service unavailable). Восстановленный xterm вариант вызывал ошибку, поэтому финальный экран терминала использует нативный Termux TerminalEmulator и Canvas без WebView. Upstream Java sources сохранены без изменения комментариев. JNI/local shell не запускаются; терминал сервера подключается через `/api/pty`.
 
@@ -14,7 +14,7 @@ JVM проверки используют настоящий loopback HTTP/WebSo
 
 Проверена регистрация optional plugin с реальными `tui_gateway.contracts` из локального Hermes commit `d3b25b52ad1318c526bdb259b600eeca3d5f38e6`: `wear_location`, `wear_camera`, `wear_screen` и `device.*`. Исходники установленного Hermes не изменялись. Остальные проверки companion — самостоятельные тесты в репозитории.
 
-Debug APK SHA-256: `be3852cee0fd2507181b1748f39fb588942fecb26843ec53222a051afd78456a`.
+Debug APK SHA-256: `1d99a44f8b481bdf87bb5d1a8917b537294b779ae915d46e07d3b7e5699ef19e`.
 
 ## Не проверено в живой среде
 

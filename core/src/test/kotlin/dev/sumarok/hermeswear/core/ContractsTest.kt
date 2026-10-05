@@ -14,4 +14,8 @@ class ContractsTest {
         val batch = Question("id", "clarify", json("""{"questions":[{"qid":"color","question":"pick"}]}"""))
         assertEquals("red", clarifyReply(batch, mapOf("color" to listOf("red"))).obj("answers").string("color"))
     }
+    @Test fun readsProviderSlugsAndStringModelInventory() {
+        val options = modelOptions(json("""{"model":"current","provider":"openai","providers":[{"slug":"openai","name":"OpenAI","models":["gpt-a","gpt-b"]},{"slug":"custom","name":"Private","models":["local"]}]}"""))
+        assertEquals(listOf(ModelOption("gpt-a", "openai"), ModelOption("gpt-b", "openai"), ModelOption("local", "custom")), options)
+    }
 }

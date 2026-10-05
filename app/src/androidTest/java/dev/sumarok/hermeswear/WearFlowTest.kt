@@ -44,6 +44,7 @@ class WearFlowTest {
             val result = when(method) {
                 "session.create", "session.resume" -> json("""{"session_id":"live","stored_session_id":"stored","messages":[],"info":{"model":"fixture-model"}}""")
                 "session.list" -> json("""{"sessions":[{"id":"stored","title":"Тестовая сессия"}]}""")
+                "model.options" -> json("""{"providers":[{"slug":"provider","name":"Fixture","models":["fixture"]}]}""")
                 "client.capabilities" -> json("""{"server_requests":true}""")
                 "prompt.submit" -> json("""{"status":"streaming","user_row_id":17}""")
                 else -> json("{}")
@@ -87,6 +88,8 @@ class WearFlowTest {
         node("Ответ сервера").assertIsDisplayed()
         saveImage("chat")
         val runtime = (compose.activity.application as HermesApplication).runtime
+        compose.runOnUiThread { runtime.models() }
+        compose.waitUntil(5000) { runtime.state.value.models == listOf(ModelRow("fixture", "provider")) }
         calls.clear()
         compose.runOnUiThread { runtime.switchModel(ModelRow("fixture", "provider")) }
         compose.waitUntil(5000) { calls.any { it.string("method") == "command.dispatch" } }

@@ -287,20 +287,8 @@ class HermesRuntime(private val context: Context) {
         } finally { mutable.update { it.copy(uploading = false) } }
     }
     fun models() = action {
-        val result = rpc("model.options")
-        val found = mutableListOf<ModelRow>()
-        fun walk(value: com.google.gson.JsonElement, provider: String = "") {
-            if (value.isJsonArray) value.asJsonArray.forEach { walk(it, provider) }
-            else if (value.isJsonObject) {
-                val obj = value.asJsonObject
-                val p = obj.string("provider", provider)
-                val id = obj.string("id", obj.string("model"))
-                if (id.isNotEmpty() && (id.contains('/') || obj.has("name") || obj.has("model"))) found += ModelRow(id, p)
-                obj.entrySet().forEach { (key, nested) -> if (nested.isJsonArray || nested.isJsonObject) walk(nested, if (key == "models") obj.string("id", p) else p) }
-            }
-        }
-        walk(result)
-        mutable.update { it.copy(models = found.distinct().take(200)) }
+        val result = rpc("model.options", sessionParams())
+        mutable.update { it.copy(models = modelOptions(result).map { model -> ModelRow(model.id, model.provider) }) }
     }
     fun switchModel(model: ModelRow) = action {
         rpc("command.dispatch", sessionParams("name" to "model", "arg" to "${if (model.provider.isNotEmpty()) model.provider + ":" else ""}${model.id}"))
