@@ -1,0 +1,8 @@
+name: hermes-wear
+version: 0.1.0
+description: Consent-based location, camera and single screen frame from Hermes Wear.
+author: asumaroks
+provides_tools:
+  - wear_location
+  - wear_camera
+  - wear_screen

@@ -1,0 +1,37 @@
+name: Verify Hermes Wear
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '23'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - uses: gradle/actions/setup-gradle@v4
+      - run: chmod +x gradlew
+      - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - run: ./gradlew :core:test :app:assembleDebug :app:lintDebug --no-daemon
+      - run: python3 -m unittest discover -s companion/tests -v
+      - run: node companion/tests/pairing.test.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hermes-wear-debug
+          path: app/build/outputs/apk/debug/app-debug.apk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reports
+          path: |
+            core/build/reports/tests
+            app/build/reports/lint-results-debug.*
