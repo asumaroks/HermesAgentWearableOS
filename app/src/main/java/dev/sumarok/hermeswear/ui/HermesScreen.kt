@@ -30,7 +30,7 @@ fun HermesScreen(runtime: HermesRuntime, onQr: () -> Unit, onVoice: () -> Unit, 
     val state by runtime.state.collectAsStateWithLifecycle()
     var page by rememberSaveable { mutableStateOf("chat") }
     var step by rememberSaveable { mutableIntStateOf(0) }
-    var token by remember { mutableStateOf("") }
+    var token by remember(state.endpoint) { mutableStateOf("") }
     var rewrite by remember { mutableStateOf<Pair<Int, String>?>(null) }
     val round = androidx.compose.ui.platform.LocalConfiguration.current.isScreenRound
     MaterialTheme(colorScheme = darkColorScheme(primary = Lime, onPrimary = Backdrop, background = Backdrop, surface = Surface, onSurface = Color(0xFFE9EDE5), secondary = Quiet), typography = Typography(bodyMedium = androidx.compose.ui.text.TextStyle(fontSize = 13.sp), titleMedium = androidx.compose.ui.text.TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold))) {

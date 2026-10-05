@@ -48,6 +48,8 @@ class TerminalDisplay(context: Context) : View(context) {
         resize(columns, rows)
     }
     override fun onDraw(canvas: Canvas) {
+        val checkpoint = canvas.save()
+        canvas.clipRect(0, 0, width, height)
         canvas.drawColor(android.graphics.Color.BLACK)
         paint.color = android.graphics.Color.rgb(212, 242, 122)
         for (row in 0 until rows) {
@@ -61,6 +63,7 @@ class TerminalDisplay(context: Context) : View(context) {
             canvas.drawRect(x, y, x + cellWidth, y + cellHeight, paint)
             paint.alpha = 255
         }
+        canvas.restoreToCount(checkpoint)
     }
 }
 

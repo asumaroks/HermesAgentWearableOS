@@ -5,6 +5,7 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.sumarok.hermeswear.core.*
@@ -157,8 +158,26 @@ class WearFlowTest {
         compose.onNodeWithText("Ввод терминала").performTextInput("fixture-input")
         compose.onNodeWithText("Enter").performClick()
         compose.waitUntil(5000) { ptyInputs.any { it == "fixture-input\r" } }
+        val backImage = compose.onNodeWithText("← Чат").captureToImage().asAndroidBitmap()
+        var visibleLabelPixels = 0
+        for (y in 0 until backImage.height) for (x in 0 until backImage.width) {
+            val pixel = backImage.getPixel(x, y)
+            if (android.graphics.Color.red(pixel) > 120 && android.graphics.Color.green(pixel) > 180 && android.graphics.Color.blue(pixel) < 170) visibleLabelPixels++
+        }
+        Assert.assertTrue("Terminal back label is covered", visibleLabelPixels > 10)
         saveImage("terminal")
         compose.onNodeWithText("← Чат").performClick()
+        compose.runOnUiThread { runtime.disconnect() }
+        Assert.assertEquals("", node("Session token").fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
+    }
+    @Test fun tokenFieldIsResetWhenSwitchingServer() {
+        node("Адрес Dashboard").performTextInput(server.url("/").toString())
+        val runtime = (compose.activity.application as HermesApplication).runtime
+        compose.runOnUiThread { runtime.allowHttp(true) }
+        node("Далее").performClick()
+        node("Session token").performTextInput("fixture-token")
+        compose.runOnUiThread { runtime.editEndpoint("https://new.example.com") }
+        Assert.assertEquals("", node("Session token").fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
     }
     private fun node(text: String): SemanticsNodeInteraction {
         compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(text))
