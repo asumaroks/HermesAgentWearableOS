@@ -1,0 +1,6 @@
+<!doctype html>
+<html lang="ru">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Подключить Hermes Wear</title>
+<style>body{background:#101310;color:#e9ede5;font:16px system-ui;max-width:540px;margin:48px auto;padding:20px}input,button,textarea{box-sizing:border-box;width:100%;padding:14px;margin:8px 0;background:#1d231d;color:#e9ede5;border:1px solid #526047;border-radius:12px}button{background:#d4f27a;color:#101310;cursor:pointer}canvas{display:block;margin:24px auto;border:12px solid white}h1{color:#d4f27a}small{color:#9ca797}</style></head>
+<body><h1>Hermes Wear</h1><p>Адрес Dashboard для часов. В QR нет учётных данных.</p><label>Адрес<input id="endpoint" placeholder="https://hermes.example.com"></label><label>Имя<input id="name" value="Мой Hermes"></label><button id="generate">Создать QR</button><p id="error"></p><canvas id="qr"></canvas><textarea id="payload" readonly aria-label="Данные QR"></textarea><small>После сканирования войдите через OAuth или введите session token. Для localhost нужен доступный устройству LAN/VPN адрес.</small><script src="qrcode.js"></script><script src="qrcode_UTF8.js"></script><script src="pairing.js"></script></body>
+</html>

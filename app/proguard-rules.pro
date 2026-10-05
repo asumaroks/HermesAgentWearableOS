@@ -1,0 +1,2 @@
+-keepattributes Signature
+-keepclassmembers class * { @android.webkit.JavascriptInterface <methods>; }
