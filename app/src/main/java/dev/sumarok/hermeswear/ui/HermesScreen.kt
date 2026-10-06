@@ -5,13 +5,22 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.Chat
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.*
 import androidx.compose.ui.unit.dp
@@ -19,10 +28,10 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.sumarok.hermeswear.core.*
 
-private val Lime = Color(0xFFD4F27A)
-private val Backdrop = Color(0xFF101310)
-private val Surface = Color(0xFF1D231D)
-private val Quiet = Color(0xFF9CA797)
+private val Lime = Color(0xFFC6EF92)
+private val Backdrop = Color(0xFF050706)
+private val Surface = Color(0xFF171D19)
+private val Quiet = Color(0xFFAFB9B1)
 
 @Composable
 fun HermesScreen(runtime: HermesRuntime, onQr: () -> Unit, onVoice: () -> Unit, onFile: () -> Unit, onOauth: () -> Unit,
@@ -45,14 +54,21 @@ fun HermesScreen(runtime: HermesRuntime, onQr: () -> Unit, onVoice: () -> Unit, 
                 }
             } else key(page, step, state.connected) {
                 val list = rememberLazyListState()
-                LazyColumn(state = list, modifier = Modifier.fillMaxSize().imePadding(), contentPadding = PaddingValues(horizontal = if (round) 25.dp else 18.dp, vertical = if (round) 42.dp else 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                LazyColumn(state = list, modifier = Modifier.fillMaxSize().imePadding(), contentPadding = PaddingValues(start = if (round) 22.dp else 18.dp, end = if (round) 22.dp else 18.dp, top = if (round) 36.dp else 18.dp, bottom = if (round) 52.dp else 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     item {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                            Column {
-                                Text("HERMES", color = Lime, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                                Text(if (page == "chat") state.phase else when(page) { "menu" -> "Управление"; "sessions" -> "Сессии"; "models" -> "Модели"; "tools" -> "Инструменты"; "settings" -> "Настройки"; else -> "Состояние" }, color = Quiet, fontSize = 10.sp)
+                            Column(Modifier.weight(1f)) {
+                                Text("HERMES", color = Lime, fontWeight = FontWeight.Bold, fontSize = 16.sp, letterSpacing = 1.sp)
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    Box(Modifier.size(5.dp).background(if (state.connected) Lime else Quiet, CircleShape))
+                                    Text(if (page == "chat") state.phase else when(page) { "menu" -> "Управление"; "sessions" -> "Сессии"; "models" -> "Модели"; "tools" -> "Инструменты"; "settings" -> "Настройки"; else -> "Состояние" }, color = Quiet, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
                             }
-                            TextButton(onClick = { page = if (page == "chat") "menu" else "chat" }, contentPadding = PaddingValues(4.dp)) { Text(if (page == "chat") "Меню" else "Назад", fontSize = 11.sp) }
+                            TextButton(onClick = { page = if (page == "chat") "menu" else "chat" }, modifier = Modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = 6.dp)) {
+                                Icon(if (page == "chat") Icons.Rounded.Menu else Icons.AutoMirrored.Rounded.ArrowBack, null, Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text(if (page == "chat") "Меню" else "Назад", fontSize = 11.sp)
+                            }
                         }
                     }
                     if (state.error.isNotEmpty()) item {
@@ -81,13 +97,13 @@ fun HermesScreen(runtime: HermesRuntime, onQr: () -> Unit, onVoice: () -> Unit, 
                         "menu" -> {
                             if (state.connected) {
                                 item { Action("Новый чат") { runtime.newSession(); page = "chat" } }
-                                item { Action("Сессии", true) { runtime.refreshSessions(); page = "sessions" } }
-                                item { Action("Модели", true) { runtime.models(); page = "models" } }
-                                item { Action("Инструменты", true) { page = "tools" } }
-                                item { Action("Терминал", true) { runtime.terminal(true); page = "chat" } }
-                                item { Action("Состояние", true) { runtime.status(); page = "status" } }
+                                item { NavigationAction("Сессии", "История разговоров", Icons.AutoMirrored.Rounded.Chat) { runtime.refreshSessions(); page = "sessions" } }
+                                item { NavigationAction("Модели", "Модель ответа", Icons.Rounded.AutoAwesome) { runtime.models(); page = "models" } }
+                                item { NavigationAction("Инструменты", "Действия Hermes", Icons.Rounded.Build) { page = "tools" } }
+                                item { NavigationAction("Терминал", "Командная строка", Icons.Rounded.Terminal) { runtime.terminal(true); page = "chat" } }
+                                item { NavigationAction("Состояние", "Связь с сервером", Icons.Rounded.Info) { runtime.status(); page = "status" } }
                             }
-                            item { Action("Настройки", true) { page = "settings" } }
+                            item { NavigationAction("Настройки", "Голос и подключение", Icons.Rounded.Settings) { page = "settings" } }
                         }
                         "sessions" -> {
                             item { Action("Обновить", true, onClick = { runtime.refreshSessions() }) }
@@ -112,6 +128,7 @@ fun HermesScreen(runtime: HermesRuntime, onQr: () -> Unit, onVoice: () -> Unit, 
                             item { Action("Голосовой ввод", true, onClick = onVoice) }
                             item { Field(state.draft, runtime::draft, "Черновик сообщения", multiline = true) }
                             item { Action("Очистить черновик", true, enabled = state.draft.isNotEmpty()) { runtime.draft("") } }
+                            item { Text("Подключение", color = Lime, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
                             item { Toggle("Фоновая связь и уведомления", state.notifications, onNotifications) }
                             item { Text("Android может ограничивать работу в фоне. Принудительная остановка завершает подключение.", fontSize = 11.sp, color = Quiet) }
                             item { Action("Отключиться", true) { runtime.disconnect(); page = "chat"; step = 0 } }
@@ -119,6 +136,13 @@ fun HermesScreen(runtime: HermesRuntime, onQr: () -> Unit, onVoice: () -> Unit, 
                             item { Text("Hermes Wear ${BuildConfig.VERSION_NAME}\nРусская речь • ваш сервер", color = Quiet, fontSize = 10.sp) }
                         }
                         else -> {
+                            if (state.conversation.messages.isEmpty()) item {
+                                Panel {
+                                    Icon(Icons.Rounded.AutoAwesome, null, Modifier.size(26.dp), tint = Lime)
+                                    Text("Чем помочь?", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                                    Text("Скажите задачу или напишите сообщение.", color = Quiet, fontSize = 12.sp, lineHeight = 17.sp)
+                                }
+                            }
                             items(state.conversation.messages) { msg -> MessageCard(msg, onSpeak) }
                             if (state.conversation.streaming) item { Text("Hermes работает…", color = Lime, fontSize = 11.sp) }
                             state.conversation.tools.lastOrNull()?.let { tool -> item { ToolCard(tool) } }
@@ -154,26 +178,55 @@ fun HermesScreen(runtime: HermesRuntime, onQr: () -> Unit, onVoice: () -> Unit, 
     }
 }
 
-@Composable internal fun Panel(content: @Composable ColumnScope.() -> Unit) {
-    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = Surface)) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp), content = content)
+@Composable internal fun Panel(containerColor: Color = Surface, content: @Composable ColumnScope.() -> Unit) {
+    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = containerColor, contentColor = MaterialTheme.colorScheme.onSurface)) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
     }
 }
 @Composable internal fun Action(label: String, secondary: Boolean = false, enabled: Boolean = true, modifier: Modifier = Modifier.fillMaxWidth(), onClick: () -> Unit) {
-    Button(onClick = onClick, enabled = enabled, modifier = modifier.heightIn(min = 38.dp), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp), colors = ButtonDefaults.buttonColors(containerColor = if (secondary) Surface else Lime, contentColor = if (secondary) Lime else Backdrop)) { Text(label, fontSize = 12.sp) }
+    val icon = when (label) {
+        "Голос", "Голосовой ввод" -> Icons.Rounded.Mic
+        "Файл" -> Icons.Rounded.AttachFile
+        "Отправить" -> Icons.Rounded.ArrowUpward
+        "Новый чат" -> Icons.Rounded.Add
+        "Сканировать QR" -> Icons.Rounded.QrCodeScanner
+        else -> null
+    }
+    Button(onClick = onClick, enabled = enabled, modifier = modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp), colors = ButtonDefaults.buttonColors(containerColor = if (secondary) Surface else Lime, contentColor = if (secondary) Lime else Backdrop)) {
+        icon?.let { Icon(it, null, Modifier.size(18.dp)); Spacer(Modifier.width(5.dp)) }
+        Text(label, fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
+    }
+}
+@Composable private fun NavigationAction(label: String, subtitle: String, icon: ImageVector, onClick: () -> Unit) {
+    Surface(onClick = onClick, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = Surface) {
+        Row(Modifier.padding(horizontal = 14.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Icon(icon, null, Modifier.size(20.dp), tint = Lime)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text(subtitle, fontSize = 10.sp, lineHeight = 14.sp, color = Quiet)
+            }
+        }
+    }
 }
 @Composable internal fun Field(value: String, change: (String) -> Unit, label: String, password: Boolean = false, multiline: Boolean = false, keyboard: KeyboardType = KeyboardType.Text) {
-    OutlinedTextField(value, change, modifier = Modifier.fillMaxWidth(), label = { Text(label, fontSize = 10.sp) }, textStyle = androidx.compose.ui.text.TextStyle(fontSize = 12.sp), singleLine = !multiline, minLines = if (multiline) 2 else 1, maxLines = if (multiline) 6 else 1,
-        visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None, keyboardOptions = KeyboardOptions(keyboardType = if (password) KeyboardType.Password else keyboard), shape = RoundedCornerShape(12.dp))
+    OutlinedTextField(value, change, modifier = Modifier.fillMaxWidth(), label = { Text(label, fontSize = 11.sp) }, textStyle = androidx.compose.ui.text.TextStyle(fontSize = 14.sp, lineHeight = 19.sp), singleLine = !multiline, minLines = if (multiline) 2 else 1, maxLines = if (multiline) 6 else 1,
+        visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None, keyboardOptions = KeyboardOptions(keyboardType = if (password) KeyboardType.Password else keyboard), shape = RoundedCornerShape(18.dp))
 }
 @Composable private fun Toggle(label: String, checked: Boolean, change: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text(label, Modifier.weight(1f), fontSize = 11.sp); Switch(checked, change) }
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) { Text(label, Modifier.weight(1f), fontSize = 12.sp, lineHeight = 17.sp); Switch(checked, change) }
 }
 @Composable private fun MessageCard(message: Message, speak: (String) -> Unit) {
-    Panel {
-        Text(if (message.role == "user") "ВЫ" else "HERMES", color = if (message.role == "user") Quiet else Lime, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-        androidx.compose.foundation.text.selection.SelectionContainer { Text(message.text, fontSize = 13.sp) }
-        if (message.role == "assistant" && message.text.isNotBlank()) TextButton(onClick = { speak(message.text) }, contentPadding = PaddingValues(0.dp)) { Text("Озвучить", fontSize = 10.sp) }
+    Panel(containerColor = if (message.role == "user") Color(0xFF1D2922) else Surface) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Icon(if (message.role == "user") Icons.Rounded.Person else Icons.Rounded.AutoAwesome, null, Modifier.size(14.dp), tint = if (message.role == "user") Quiet else Lime)
+            Text(if (message.role == "user") "ВЫ" else "HERMES", color = if (message.role == "user") Quiet else Lime, fontSize = 10.sp, letterSpacing = 0.8.sp, fontWeight = FontWeight.Bold)
+        }
+        androidx.compose.foundation.text.selection.SelectionContainer { Text(message.text, fontSize = 14.sp, lineHeight = 20.sp) }
+        if (message.role == "assistant" && message.text.isNotBlank()) TextButton(onClick = { speak(message.text) }, modifier = Modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(0.dp)) {
+            Icon(Icons.AutoMirrored.Rounded.VolumeUp, null, Modifier.size(17.dp))
+            Spacer(Modifier.width(6.dp))
+            Text("Озвучить", fontSize = 12.sp)
+        }
     }
 }
 @Composable private fun ToolCard(tool: com.google.gson.JsonObject) {
