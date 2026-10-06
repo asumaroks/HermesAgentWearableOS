@@ -5,6 +5,7 @@ import android.view.WindowManager
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.lifecycle.Lifecycle
 import dev.sumarok.hermeswear.core.Endpoint
@@ -16,6 +17,34 @@ import java.io.File
 
 class LiveGatewayTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
+
+    @Test fun rotaryScrollMovesConnectedMenu() {
+        val address = InstrumentationRegistry.getArguments().getString("liveEndpoint").orEmpty()
+        Assume.assumeTrue(address.isNotEmpty())
+        val runtime = (compose.activity.application as HermesApplication).runtime
+        Assert.assertEquals(Endpoint.parse(address).base, Endpoint.parse(runtime.state.value.endpoint).base)
+        compose.waitUntil(60000) { runtime.state.value.connected }
+        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(0)
+        compose.onNodeWithText("Меню").performClick()
+        val scroll = compose.onNode(hasScrollToIndexAction())
+        fun position() = scroll.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
+        fun rotate(delta: Float) {
+            compose.runOnUiThread {
+                val pointer = android.view.MotionEvent.PointerProperties().apply { id = 0 }
+                val coordinates = android.view.MotionEvent.PointerCoords().apply { setAxisValue(android.view.MotionEvent.AXIS_SCROLL, delta) }
+                val now = android.os.SystemClock.uptimeMillis()
+                val event = android.view.MotionEvent.obtain(now, now, android.view.MotionEvent.ACTION_SCROLL, 1, arrayOf(pointer), arrayOf(coordinates), 0, 0, 1f, 1f, 0, 0, android.view.InputDevice.SOURCE_ROTARY_ENCODER, 0)
+                try { compose.activity.dispatchGenericMotionEvent(event) } finally { event.recycle() }
+            }
+        }
+        val start = position()
+        rotate(-4f)
+        compose.waitUntil(5000) { position() > start }
+        val after = position()
+        rotate(4f)
+        compose.waitUntil(5000) { position() < after }
+        Assert.assertTrue(runtime.state.value.connected)
+    }
 
     @Test fun backgroundConnectionSurvivesActivityStop() {
         val address = InstrumentationRegistry.getArguments().getString("liveEndpoint").orEmpty()

@@ -7,6 +7,7 @@ import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Chat
@@ -17,6 +18,9 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.rotary.onPreRotaryScrollEvent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
@@ -27,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.sumarok.hermeswear.core.*
+import kotlinx.coroutines.launch
 
 private val Lime = Color(0xFFC6EF92)
 private val Backdrop = Color(0xFF050706)
@@ -54,7 +59,15 @@ fun HermesScreen(runtime: HermesRuntime, onQr: () -> Unit, onVoice: () -> Unit, 
                 }
             } else key(page, step, state.connected) {
                 val list = rememberLazyListState()
-                LazyColumn(state = list, modifier = Modifier.fillMaxSize().imePadding(), contentPadding = PaddingValues(start = if (round) 22.dp else 18.dp, end = if (round) 22.dp else 18.dp, top = if (round) 36.dp else 18.dp, bottom = if (round) 52.dp else 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                val focus = remember { FocusRequester() }
+                val scrollScope = rememberCoroutineScope()
+                LaunchedEffect(focus) { focus.requestFocus() }
+                LazyColumn(state = list, modifier = Modifier.fillMaxSize().imePadding().onPreRotaryScrollEvent { event ->
+                    if (event.verticalScrollPixels == 0f) false else {
+                        scrollScope.launch { list.scrollBy(event.verticalScrollPixels) }
+                        true
+                    }
+                }.focusRequester(focus).focusable(), contentPadding = PaddingValues(start = if (round) 22.dp else 18.dp, end = if (round) 22.dp else 18.dp, top = if (round) 36.dp else 18.dp, bottom = if (round) 52.dp else 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     item {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                             Column(Modifier.weight(1f)) {
