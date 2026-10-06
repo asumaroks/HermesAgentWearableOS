@@ -81,6 +81,33 @@ class WearFlowTest {
         peer?.close(1000, "test done")
         server.shutdown()
     }
+    @Test fun rotaryScrollMovesSettingsBothWaysAndKeepsDraftEditing() {
+        node("Меню").performClick()
+        node("Настройки").performClick()
+        val scroll = compose.onNode(hasScrollToIndexAction())
+        scroll.performScrollToIndex(0)
+        fun position() = scroll.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
+        val start = position()
+        rotary(-4f)
+        compose.waitUntil(5000) { position() > start }
+        val after = position()
+        rotary(4f)
+        compose.waitUntil(5000) { position() < after }
+        node("Черновик сообщения").performTextInput("Прокрутка и ввод")
+        val editing = position()
+        rotary(4f)
+        compose.waitUntil(5000) { position() < editing }
+        Assert.assertEquals("Прокрутка и ввод", (compose.activity.application as HermesApplication).runtime.state.value.draft)
+    }
+    private fun rotary(delta: Float) {
+        compose.runOnUiThread {
+            val pointer = android.view.MotionEvent.PointerProperties().apply { id = 0 }
+            val coordinates = android.view.MotionEvent.PointerCoords().apply { setAxisValue(android.view.MotionEvent.AXIS_SCROLL, delta) }
+            val now = android.os.SystemClock.uptimeMillis()
+            val event = android.view.MotionEvent.obtain(now, now, android.view.MotionEvent.ACTION_SCROLL, 1, arrayOf(pointer), arrayOf(coordinates), 0, 0, 1f, 1f, 0, 0, android.view.InputDevice.SOURCE_ROTARY_ENCODER, 0)
+            try { compose.activity.dispatchGenericMotionEvent(event) } finally { event.recycle() }
+        }
+    }
     @Test fun connectChatApprovalAndSessionMenuWorkOnRoundWearScreen() {
         saveImage("connect")
         node("Далее").assertHeightIsAtLeast(48.dp)
