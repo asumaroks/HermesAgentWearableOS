@@ -30,7 +30,7 @@ class HermesRuntime(private val context: Context) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val store = CredentialStore(context)
     private var saved = runCatching { store.load() }.getOrElse { SavedConnection() }
-    private val mutable = MutableStateFlow(WearState(endpoint = saved.endpoint, allowHttp = saved.allowHttp, notifications = saved.notifications))
+    private val mutable = MutableStateFlow(WearState(endpoint = saved.endpoint, allowHttp = saved.allowHttp, notifications = saved.notifications, draft = saved.draft))
     val state = mutable.asStateFlow()
     private val auth = DashboardAuth()
     private var gateway: GatewayClient? = null
@@ -56,7 +56,11 @@ class HermesRuntime(private val context: Context) {
     fun foreground(value: Boolean) { foreground = value }
     fun editEndpoint(value: String) { mutable.update { it.copy(endpoint = value, error = "", authRequired = false, nativeAuth = false) } }
     fun allowHttp(value: Boolean) { mutable.update { it.copy(allowHttp = value) } }
-    fun draft(value: String) { mutable.update { it.copy(draft = value) } }
+    fun draft(value: String) {
+        mutable.update { it.copy(draft = value) }
+        saved = saved.copy(draft = value)
+        runCatching { persist() }.onFailure { error("Не удалось сохранить черновик") }
+    }
     fun error(message: String) { mutable.update { it.copy(error = message) } }
     fun dismissError() { error("") }
     private fun persist() { store.save(saved) }
@@ -72,7 +76,7 @@ class HermesRuntime(private val context: Context) {
     }
     fun connect(sessionToken: String = "") {
         val ep = runCatching { endpoint() }.getOrElse { error(it.message.orEmpty()); return }
-        if (saved.endpoint != ep.base) saved = SavedConnection(endpoint = ep.base, notifications = state.value.notifications, allowHttp = state.value.allowHttp)
+        if (saved.endpoint != ep.base) saved = SavedConnection(endpoint = ep.base, notifications = state.value.notifications, allowHttp = state.value.allowHttp, draft = state.value.draft)
         if (sessionToken.isNotEmpty()) saved = saved.copy(credential = Credential(sessionToken = sessionToken))
         saved = saved.copy(endpoint = ep.base, reconnect = true, allowHttp = state.value.allowHttp)
         runCatching { persist() }.onFailure { error(it.message.orEmpty()); return }
@@ -85,7 +89,7 @@ class HermesRuntime(private val context: Context) {
                 val ep = endpoint()
                 mutable.update { it.copy(connecting = true, phase = "Вход через браузер", error = "") }
                 val tokens = NativeLogin.authorize(ep, openBrowser)
-                saved = if (saved.endpoint == ep.base) saved.copy(credential = tokens) else SavedConnection(endpoint = ep.base, credential = tokens, notifications = state.value.notifications, allowHttp = state.value.allowHttp)
+                saved = if (saved.endpoint == ep.base) saved.copy(credential = tokens) else SavedConnection(endpoint = ep.base, credential = tokens, notifications = state.value.notifications, allowHttp = state.value.allowHttp, draft = state.value.draft)
                 connect()
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) { mutable.update { it.copy(connecting = false, phase = "Отключено", error = e.message ?: "Не удалось войти") } }
@@ -108,11 +112,13 @@ class HermesRuntime(private val context: Context) {
                 try {
                     mutable.update { it.copy(phase = if (attempt == 0) "Подключение…" else "Восстановление связи…", connecting = true) }
                     if (saved.credential.refreshToken.isNotEmpty() && saved.credential.expiresAt <= System.currentTimeMillis() / 1000 + 60) {
-                        saved = saved.copy(credential = auth.refresh(ep, saved.credential)); persist()
+                        val refreshed = auth.refresh(ep, saved.credential)
+                        saved = saved.copy(credential = refreshed); persist()
                     }
                     val (url, headers) = try { auth.socket(ep, "/api/ws", saved.credential) } catch (e: HttpFailure) {
                         if (e.status !in setOf(401, 403) || saved.credential.refreshToken.isEmpty()) throw e
-                        saved = saved.copy(credential = auth.refresh(ep, saved.credential)); persist()
+                        val refreshed = auth.refresh(ep, saved.credential)
+                        saved = saved.copy(credential = refreshed); persist()
                         auth.socket(ep, "/api/ws", saved.credential)
                     }
                     val ready = CompletableDeferred<Unit>()
@@ -219,6 +225,7 @@ class HermesRuntime(private val context: Context) {
             }
             require(result.string("status") != "rejected") { "Hermes отклонил уточнение" }
             mutable.update { it.copy(draft = if (it.draft == before.draft) "" else it.draft) }
+            draft(state.value.draft)
             result.string("stored_session_id").takeIf { it.isNotEmpty() }?.let { saved = saved.copy(session = it); persist() }
         } catch (e: Exception) {
             if (!steer && state.value.conversation.liveId == sid && state.value.conversation.messages.lastOrNull() == Message("user", text)) mutable.update { it.copy(conversation = it.conversation.copy(messages = it.conversation.messages.dropLast(1), streaming = false)) }
@@ -282,7 +289,7 @@ class HermesRuntime(private val context: Context) {
             val result = rpc(method, params)
             if (state.value.conversation.liveId == before.conversation.liveId) {
                 val ref = result.string("ref_text", result.string("text", "[Вложение: $name]"))
-                mutable.update { it.copy(draft = listOf(it.draft, ref).filter { t -> t.isNotBlank() }.joinToString("\n")) }
+                draft(listOf(state.value.draft, ref).filter { t -> t.isNotBlank() }.joinToString("\n"))
             }
         } finally { mutable.update { it.copy(uploading = false) } }
     }

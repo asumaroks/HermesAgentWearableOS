@@ -42,16 +42,17 @@ class WearFlowTest {
             calls.add(frame)
             val method = frame.string("method")
             val id = frame.get("id")
+            if (method == "prompt.submit" && frame.obj("params").string("text") == "slow-fixture") return
             val result = when(method) {
                 "session.create", "session.resume" -> json("""{"session_id":"live","stored_session_id":"stored","messages":[],"info":{"model":"fixture-model"}}""")
                 "session.list" -> json("""{"sessions":[{"id":"stored","title":"Тестовая сессия"}]}""")
                 "model.options" -> json("""{"providers":[{"slug":"provider","name":"Fixture","models":["fixture"]}]}""")
                 "client.capabilities" -> json("""{"server_requests":true}""")
-                "prompt.submit" -> json("""{"status":"streaming","user_row_id":17}""")
+                "prompt.submit" -> if (frame.obj("params").string("text") == "fixture-rejected") json("""{"status":"rejected"}""") else json("""{"status":"streaming","user_row_id":17}""")
                 else -> json("{}")
             }
             ws.send(body("jsonrpc" to "2.0", "id" to id, "result" to result).toString())
-            if (method == "prompt.submit") {
+            if (method == "prompt.submit" && result.string("status") != "rejected") {
                 event(ws, "message.delta", body("text" to "Ответ "))
                 event(ws, "message.delta", body("text" to "сервера"))
                 event(ws, "message.complete", body("text" to "Ответ сервера", "persisted_turn" to mapOf("user_row_id" to 17, "row_ids" to listOf(17,18), "complete" to true)))
@@ -91,6 +92,8 @@ class WearFlowTest {
         node("Сообщение Hermes").performTextInput("Привет")
         node("Отправить").performClick()
         compose.waitUntil(10000) { (compose.activity.application as HermesApplication).runtime.state.value.conversation.messages.any { it.text == "Ответ сервера" } }
+        compose.waitUntil(5000) { !(compose.activity.application as HermesApplication).runtime.state.value.sending }
+        Assert.assertEquals("", CredentialStore(compose.activity).load().draft)
         node("Ответ сервера").assertIsDisplayed()
         saveImage("chat")
         val runtime = (compose.activity.application as HermesApplication).runtime
@@ -199,6 +202,30 @@ class WearFlowTest {
         node("Очистить черновик").performClick()
         Assert.assertEquals("", runtime.state.value.draft)
         Assert.assertFalse(runtime.state.value.connected)
+    }
+    @Test fun sendAcknowledgementKeepsNewDraftAndRejectionKeepsUnsentText() {
+        val runtime = (compose.activity.application as HermesApplication).runtime
+        val address = server.url("/").toString()
+        compose.runOnUiThread {
+            runtime.editEndpoint(address)
+            runtime.allowHttp(true)
+            runtime.connect("fixture-token")
+        }
+        compose.waitUntil(20000) { runtime.state.value.connected }
+        compose.runOnUiThread { runtime.draft("slow-fixture"); runtime.send() }
+        compose.waitUntil(5000) { calls.any { it.string("method") == "prompt.submit" } }
+        val submission = calls.first { it.string("method") == "prompt.submit" }
+        compose.runOnUiThread { runtime.draft("Следующее сообщение") }
+        peer!!.send(body("jsonrpc" to "2.0", "id" to submission.get("id"), "result" to mapOf("status" to "streaming", "user_row_id" to 17)).toString())
+        compose.waitUntil(5000) { !runtime.state.value.sending }
+        Assert.assertEquals("Следующее сообщение", runtime.state.value.draft)
+        Assert.assertEquals("Следующее сообщение", CredentialStore(compose.activity).load().draft)
+        event(peer!!, "message.complete", body("text" to "Готово"))
+        compose.waitUntil(5000) { !runtime.state.value.conversation.streaming }
+        compose.runOnUiThread { runtime.draft("fixture-rejected"); runtime.send() }
+        compose.waitUntil(5000) { !runtime.state.value.sending && runtime.state.value.error.isNotEmpty() }
+        Assert.assertEquals("fixture-rejected", runtime.state.value.draft)
+        Assert.assertEquals("fixture-rejected", CredentialStore(compose.activity).load().draft)
     }
     private fun node(text: String): SemanticsNodeInteraction {
         compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(text))

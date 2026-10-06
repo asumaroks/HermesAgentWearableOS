@@ -14,7 +14,7 @@ import javax.crypto.spec.GCMParameterSpec
 
 data class SavedConnection(
     val endpoint: String = "", val credential: Credential = Credential(), val session: String = "",
-    val notifications: Boolean = false, val reconnect: Boolean = false, val allowHttp: Boolean = false
+    val notifications: Boolean = false, val reconnect: Boolean = false, val allowHttp: Boolean = false, val draft: String = ""
 )
 
 class CredentialStore(context: Context) {
