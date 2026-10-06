@@ -18,6 +18,8 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.rotary.onPreRotaryScrollEvent
@@ -34,7 +36,7 @@ import dev.sumarok.hermeswear.core.*
 import kotlinx.coroutines.launch
 
 private val Lime = Color(0xFFC6EF92)
-private val Backdrop = Color(0xFF050706)
+private val Backdrop = Color.Black
 private val Surface = Color(0xFF171D19)
 private val Quiet = Color(0xFFAFB9B1)
 
@@ -46,17 +48,30 @@ fun HermesScreen(runtime: HermesRuntime, onQr: () -> Unit, onVoice: () -> Unit, 
     var step by rememberSaveable { mutableIntStateOf(0) }
     var token by remember(state.endpoint) { mutableStateOf("") }
     var rewrite by remember { mutableStateOf<Pair<Int, String>?>(null) }
+    var reportedText by rememberSaveable { mutableStateOf("") }
     val round = androidx.compose.ui.platform.LocalConfiguration.current.isScreenRound
+    val context = LocalContext.current
+    val navigateBack: () -> Unit = {
+        when {
+            state.terminal -> runtime.terminal(false)
+            page != "chat" -> page = "chat"
+            step > 0 -> step = 0
+            else -> (context as? android.app.Activity)?.finish()
+        }
+    }
     MaterialTheme(colorScheme = darkColorScheme(primary = Lime, onPrimary = Backdrop, background = Backdrop, surface = Surface, onSurface = Color(0xFFE9EDE5), secondary = Quiet), typography = Typography(bodyMedium = androidx.compose.ui.text.TextStyle(fontSize = 13.sp), titleMedium = androidx.compose.ui.text.TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold))) {
         BackHandler(enabled = page != "chat" || step > 0 || state.terminal) {
             when { state.terminal -> runtime.terminal(false); page != "chat" -> page = "chat"; else -> step = 0 }
         }
-        Box(Modifier.fillMaxSize().background(Backdrop)) {
+        androidx.wear.compose.material.SwipeToDismissBox(onDismissed = navigateBack) { background ->
+        if (background) Box(Modifier.fillMaxSize().background(Backdrop)) else Box(Modifier.fillMaxSize().background(Backdrop)) {
             if (state.terminal) {
                 Column(Modifier.fillMaxSize().padding(top = if (round) 32.dp else 12.dp, bottom = if (round) 30.dp else 0.dp)) {
                     TextButton(onClick = { runtime.terminal(false) }, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text("← Чат", fontSize = 12.sp) }
                     TerminalPane(runtime, Modifier.fillMaxWidth().weight(1f))
                 }
+            } else if (page == "report") {
+                ReportPane(reportedText, onBack = { page = "chat" }) { text, reason -> ReportClient().submit(BuildConfig.REPORT_URL, text, reason, BuildConfig.VERSION_NAME) }
             } else key(page, step, state.connected) {
                 val list = rememberLazyListState()
                 val focus = remember { FocusRequester() }
@@ -80,31 +95,31 @@ fun HermesScreen(runtime: HermesRuntime, onQr: () -> Unit, onVoice: () -> Unit, 
                             TextButton(onClick = { page = if (page == "chat") "menu" else "chat" }, modifier = Modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = 6.dp)) {
                                 Icon(if (page == "chat") Icons.Rounded.Menu else Icons.AutoMirrored.Rounded.ArrowBack, null, Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text(if (page == "chat") "Меню" else "Назад", fontSize = 11.sp)
+                                Text(if (page == "chat") "Меню" else "Назад", fontSize = 12.sp)
                             }
                         }
                     }
                     if (state.error.isNotEmpty()) item {
                         Panel {
                             Text(state.error, color = Color(0xFFFFB3A7), fontSize = 12.sp)
-                            TextButton(onClick = runtime::dismissError) { Text("Закрыть", fontSize = 11.sp) }
+                            TextButton(onClick = runtime::dismissError) { Text("Закрыть", fontSize = 12.sp) }
                         }
                     }
                     if (!state.connected && page == "chat") {
                         if (step == 0) {
                             item { Text("Ваш агент. На запястье.", color = Quiet, fontSize = 13.sp) }
                             item { Field(state.endpoint, runtime::editEndpoint, "Адрес Dashboard", keyboard = KeyboardType.Uri) }
-                            item { if (state.endpoint.trim().startsWith("http://")) Toggle("Разрешить HTTP в доверенной сети", state.allowHttp, runtime::allowHttp) }
+                            item { if (BuildConfig.ALLOW_INSECURE_HTTP && state.endpoint.trim().startsWith("http://")) Toggle("Разрешить HTTP в доверенной сети", state.allowHttp, runtime::allowHttp) }
                             item { Action("Далее", enabled = state.endpoint.isNotBlank() && !state.connecting) { runtime.checkServer(); step = 1 } }
                             item { Action("Сканировать QR", secondary = true, onClick = onQr) }
-                            item { Text("Укажите HTTPS-адрес или адрес LAN/VPN. Агент работает на вашем сервере.", color = Quiet, fontSize = 11.sp) }
+                            item { Text("Укажите HTTPS-адрес или адрес LAN/VPN. Агент работает на вашем сервере.", color = Quiet, fontSize = 12.sp) }
                         } else {
-                            item { Text(state.endpoint, color = Quiet, fontSize = 11.sp) }
-                            item { Field(token, { token = it }, "Session token", password = true) }
-                            item { Action(if (state.connecting) "Подключение…" else "Подключиться", enabled = !state.connecting) { runtime.connect(token); token = "" } }
+                            item { Text(state.endpoint, color = Quiet, fontSize = 12.sp) }
+                            if (BuildConfig.ALLOW_MANUAL_TOKEN) item { Field(token, { token = it }, "Session token", password = true) }
+                            if (BuildConfig.ALLOW_MANUAL_TOKEN || !state.authRequired) item { Action(if (state.connecting) "Подключение…" else "Подключиться", enabled = !state.connecting) { runtime.connect(token); token = "" } }
                             if (state.nativeAuth) item { Action("Войти через браузер", secondary = true, enabled = !state.connecting, onClick = onOauth) }
                             item { Action(if (state.connecting) "Отмена" else "Изменить адрес", secondary = true) { runtime.disconnect(); step = 0 } }
-                            item { Text("Token нужен для локального Dashboard. Для OAuth используйте вход через браузер. На часах без браузера можно использовать session token.", fontSize = 11.sp, color = Quiet) }
+                            item { Text(if (BuildConfig.ALLOW_MANUAL_TOKEN) "Token нужен для локального Dashboard. Для OAuth используйте вход через браузер. На часах без браузера можно использовать session token." else "Для защищённого Dashboard требуется native PKCE и браузер на часах. Пароль вводится только в форме сервера. Если native PKCE недоступен, обратитесь к владельцу Dashboard.", fontSize = 12.sp, color = Quiet) }
                         }
                     } else when(page) {
                         "menu" -> {
@@ -121,7 +136,7 @@ fun HermesScreen(runtime: HermesRuntime, onQr: () -> Unit, onVoice: () -> Unit, 
                         "sessions" -> {
                             item { Action("Обновить", true, onClick = { runtime.refreshSessions() }) }
                             if (state.sessions.isEmpty()) item { Text("Сохранённых сессий пока нет", color = Quiet) }
-                            items(state.sessions) { row -> Panel { Text(row.title); Text(row.id.take(24), fontSize = 9.sp, color = Quiet); Action("Открыть", true) { runtime.selectSession(row.id); page = "chat" } } }
+                            items(state.sessions) { row -> Panel { Text(row.title); Text(row.id.take(24), fontSize = 10.sp, color = Quiet); Action("Открыть", true) { runtime.selectSession(row.id); page = "chat" } } }
                         }
                         "models" -> {
                             item { Text("Текущая: ${state.conversation.info.string("model", "по умолчанию")}", fontSize = 12.sp, color = Quiet) }
@@ -133,17 +148,29 @@ fun HermesScreen(runtime: HermesRuntime, onQr: () -> Unit, onVoice: () -> Unit, 
                             items(state.conversation.tools) { tool -> ToolCard(tool) }
                         }
                         "status" -> item { Panel { Text(state.serverStatus.ifBlank { "Загрузка…" }, fontSize = 12.sp) } }
+                        "privacy" -> {
+                            item { Text("Конфиденциальность", fontSize = 16.sp) }
+                            item { Text("Сообщения и выбранные файлы отправляются на Dashboard, который вы указали, и обрабатываются его моделью. Агент может выполнять инструменты после ваших подтверждений. Не отправляйте данные, которые не хотите передавать серверу.", fontSize = 12.sp) }
+                            item { Text("Вход и черновик хранятся зашифрованно на часах. «Забыть подключение» удаляет локальный вход и черновик; история на сервере при этом сохраняется. Для удаления серверных данных обратитесь к владельцу Dashboard.", fontSize = 12.sp) }
+                            item { Text("Голос обрабатывается системной речевой службой. Геопозиция, камера и один снимок экрана передаются только после согласия. Рекламы нет. Google-сканер QR может передавать Google технические сведения и идентификаторы для диагностики.", fontSize = 12.sp) }
+                            item { Text("Жалоба на ответ отправляется издателю только по вашей кнопке: выбранный текст, причина и версия приложения. Пароли и история разговора автоматически не прикладываются.", fontSize = 12.sp) }
+                            if (BuildConfig.SUPPORT_EMAIL.isNotBlank()) item { Text("Поддержка: ${BuildConfig.SUPPORT_EMAIL}", fontSize = 12.sp) }
+                            if (BuildConfig.PRIVACY_URL.isNotBlank()) item { Action("Полная политика", secondary = true) {
+                                runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(BuildConfig.PRIVACY_URL))) }.onFailure { runtime.error("Нет браузера для открытия полной политики") }
+                            } }
+                        }
                         "settings" -> {
-                            item { Text(state.endpoint, color = Quiet, fontSize = 11.sp) }
+                            item { Text(state.endpoint, color = Quiet, fontSize = 12.sp) }
                             item { Text("Проверка русского голоса", color = Lime, fontSize = 13.sp) }
-                            item { Text("Dashboard не требуется. Голосовой ввод добавляет текст в черновик; отправка агенту выполняется отдельно.", color = Quiet, fontSize = 11.sp) }
+                            item { Text("Dashboard не требуется. Голосовой ввод добавляет текст в черновик; отправка агенту выполняется отдельно.", color = Quiet, fontSize = 12.sp) }
                             item { Action("Проверить русский голос", true) { onSpeak("Здравствуйте! Это русский голос Hermes на ваших часах.") } }
                             item { Action("Голосовой ввод", true, onClick = onVoice) }
                             item { Field(state.draft, runtime::draft, "Черновик сообщения", multiline = true) }
                             item { Action("Очистить черновик", true, enabled = state.draft.isNotEmpty()) { runtime.draft("") } }
+                            item { NavigationAction("Конфиденциальность", "Данные и их удаление", Icons.Rounded.PrivacyTip) { page = "privacy" } }
                             item { Text("Подключение", color = Lime, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
                             item { Toggle("Фоновая связь и уведомления", state.notifications, onNotifications) }
-                            item { Text("Android может ограничивать работу в фоне. Принудительная остановка завершает подключение.", fontSize = 11.sp, color = Quiet) }
+                            item { Text("Android может ограничивать работу в фоне. Принудительная остановка завершает подключение.", fontSize = 12.sp, color = Quiet) }
                             item { Action("Отключиться", true) { runtime.disconnect(); page = "chat"; step = 0 } }
                             item { Action("Забыть подключение", true) { runtime.forget(); token = ""; page = "chat"; step = 0 } }
                             item { Text("Hermes Wear ${BuildConfig.VERSION_NAME}\nРусская речь • ваш сервер", color = Quiet, fontSize = 10.sp) }
@@ -156,8 +183,8 @@ fun HermesScreen(runtime: HermesRuntime, onQr: () -> Unit, onVoice: () -> Unit, 
                                     Text("Скажите задачу или напишите сообщение.", color = Quiet, fontSize = 12.sp, lineHeight = 17.sp)
                                 }
                             }
-                            items(state.conversation.messages) { msg -> MessageCard(msg, onSpeak) }
-                            if (state.conversation.streaming) item { Text("Hermes работает…", color = Lime, fontSize = 11.sp) }
+                            items(state.conversation.messages) { msg -> MessageCard(msg, onSpeak) { reportedText = it; page = "report" } }
+                            if (state.conversation.streaming) item { Text("Hermes работает…", color = Lime, fontSize = 12.sp) }
                             state.conversation.tools.lastOrNull()?.let { tool -> item { ToolCard(tool) } }
                             items(state.conversation.requests, key = { it.id }) { q -> QuestionCard(q, runtime, onDevice) }
                             item { Field(state.draft, runtime::draft, "Сообщение Hermes", multiline = true) }
@@ -180,7 +207,9 @@ fun HermesScreen(runtime: HermesRuntime, onQr: () -> Unit, onVoice: () -> Unit, 
                         }
                     }
                 }
+                androidx.wear.compose.material.PositionIndicator(lazyListState = list, modifier = Modifier.testTag("wear-position-indicator"))
             }
+        }
         }
         rewrite?.let { edit ->
             var text by remember(edit) { mutableStateOf(edit.second) }
@@ -222,13 +251,13 @@ fun HermesScreen(runtime: HermesRuntime, onQr: () -> Unit, onVoice: () -> Unit, 
     }
 }
 @Composable internal fun Field(value: String, change: (String) -> Unit, label: String, password: Boolean = false, multiline: Boolean = false, keyboard: KeyboardType = KeyboardType.Text) {
-    OutlinedTextField(value, change, modifier = Modifier.fillMaxWidth(), label = { Text(label, fontSize = 11.sp) }, textStyle = androidx.compose.ui.text.TextStyle(fontSize = 14.sp, lineHeight = 19.sp), singleLine = !multiline, minLines = if (multiline) 2 else 1, maxLines = if (multiline) 6 else 1,
+    OutlinedTextField(value, change, modifier = Modifier.fillMaxWidth(), label = { Text(label, fontSize = 12.sp) }, textStyle = androidx.compose.ui.text.TextStyle(fontSize = 14.sp, lineHeight = 19.sp), singleLine = !multiline, minLines = if (multiline) 2 else 1, maxLines = if (multiline) 6 else 1,
         visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None, keyboardOptions = KeyboardOptions(keyboardType = if (password) KeyboardType.Password else keyboard), shape = RoundedCornerShape(18.dp))
 }
 @Composable private fun Toggle(label: String, checked: Boolean, change: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) { Text(label, Modifier.weight(1f), fontSize = 12.sp, lineHeight = 17.sp); Switch(checked, change) }
 }
-@Composable private fun MessageCard(message: Message, speak: (String) -> Unit) {
+@Composable private fun MessageCard(message: Message, speak: (String) -> Unit, report: (String) -> Unit) {
     Panel(containerColor = if (message.role == "user") Color(0xFF1D2922) else Surface) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Icon(if (message.role == "user") Icons.Rounded.Person else Icons.Rounded.AutoAwesome, null, Modifier.size(14.dp), tint = if (message.role == "user") Quiet else Lime)
@@ -240,12 +269,13 @@ fun HermesScreen(runtime: HermesRuntime, onQr: () -> Unit, onVoice: () -> Unit, 
             Spacer(Modifier.width(6.dp))
             Text("Озвучить", fontSize = 12.sp)
         }
+        if (message.role == "assistant" && message.text.isNotBlank()) TextButton(onClick = { report(message.text) }, modifier = Modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(0.dp)) { Text("Пожаловаться", fontSize = 12.sp) }
     }
 }
 @Composable private fun ToolCard(tool: com.google.gson.JsonObject) {
     var expanded by remember(tool.string("tool_id")) { mutableStateOf(false) }
     Panel {
-        Text("↳ ${tool.string("name", "Инструмент")}", color = Lime, fontSize = 11.sp)
+        Text("↳ ${tool.string("name", "Инструмент")}", color = Lime, fontSize = 12.sp)
         Text(when(tool.string("phase")) { "tool.complete" -> "Завершено"; "tool.generating" -> "Подготовка…"; else -> "Выполняется…" }, color = Quiet, fontSize = 10.sp)
         TextButton(onClick = { expanded = !expanded }, contentPadding = PaddingValues(0.dp)) { Text(if (expanded) "Скрыть" else "Подробнее", fontSize = 10.sp) }
         if (expanded) Text(tool.toString().take(16000), fontSize = 10.sp)

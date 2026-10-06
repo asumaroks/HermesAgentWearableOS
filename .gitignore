@@ -4,6 +4,9 @@ local.properties
 .idea/
 *.jks
 *.keystore
+*.dpapi
+*.sqlite3
+*.sqlite3-*
 *.hprof
 .env
 work/

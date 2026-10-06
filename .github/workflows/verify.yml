@@ -21,13 +21,18 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - run: chmod +x gradlew
       - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
-      - run: ./gradlew :core:test :app:assembleDebug :app:lintDebug --no-daemon
+      - run: ./gradlew :core:test :app:assembleDebug :app:lintDebug :app:bundleRelease -Phermes.verifyUnsignedRelease=true --no-daemon
+      - run: python3 tools/check_bundle.py app/build/outputs/bundle/release/app-release.aab
       - run: python3 -m unittest discover -s companion/tests -v
       - run: node companion/tests/pairing.test.cjs
       - uses: actions/upload-artifact@v4
         with:
           name: hermes-wear-debug
           path: app/build/outputs/apk/debug/app-debug.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hermes-wear-unsigned-verification-bundle
+          path: app/build/outputs/bundle/release/app-release.aab
       - uses: actions/upload-artifact@v4
         if: always()
         with:

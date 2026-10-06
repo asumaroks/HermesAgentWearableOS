@@ -53,6 +53,8 @@ Release: задайте `HERMES_KEYSTORE`, `HERMES_STORE_PASSWORD`, `HERMES_KEY_
 
 ## Границы проверки
 
+Подготовка версии 0.2.0 к Google Play: [чек-лист Console](docs/google-play/console-checklist.md), [подпись и размещение политики](docs/google-play/signing-and-hosting.md), [русская карточка](docs/google-play/listing-ru-RU.json), [результаты проверок](docs/google-play/validation.md). Production release требует действующих публичных HTTPS-адресов политики и приёмника жалоб, email поддержки и upload key. CI создаёт неподписанный AAB только для проверки; его нельзя загружать в Play.
+
 Актуальная сводка реализации и приёмки версии 0.1.5: [docs/acceptance.md](docs/acceptance.md). На физических часах подтверждены сохранённый вход, новый ответ модели, загрузка текстового файла, каталог моделей, использование контекста, создание/восстановление сессий, открытие терминала, короткий фон и обработка rotary событий.
 
 Подробные результаты и невыполненные проверки: [docs/validation.md](docs/validation.md). Локальные тесты не подтверждают работу конкретного OAuth-провайдера, физической камеры, MediaProjection на каждой версии Wear OS или реального ответа модели. Для приёмки нужен доступ к вашему Dashboard и часам.

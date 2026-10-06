@@ -1,0 +1,30 @@
+name: Publish privacy policy
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: privacy-pages
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          test -f docs/google-play/site/index.html
+          if grep -Eq '\[[^]]+\]|Черновик' docs/google-play/site/index.html; then
+            echo 'Complete the privacy policy before publishing.'
+            exit 1
+          fi
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs/google-play/site
+      - uses: actions/deploy-pages@v4
+        id: deployment
