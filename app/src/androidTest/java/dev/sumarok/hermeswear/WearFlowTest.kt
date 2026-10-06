@@ -96,6 +96,13 @@ class WearFlowTest {
         compose.waitUntil(10000) { (compose.activity.application as HermesApplication).runtime.state.value.conversation.messages.any { it.text == "Ответ сервера" } }
         compose.waitUntil(5000) { !(compose.activity.application as HermesApplication).runtime.state.value.sending }
         Assert.assertEquals("", CredentialStore(compose.activity).load().draft)
+        val userTextImage = node("Привет").captureToImage().asAndroidBitmap()
+        var readableTextPixels = 0
+        for (y in 0 until userTextImage.height) for (x in 0 until userTextImage.width) {
+            val pixel = userTextImage.getPixel(x, y)
+            if (android.graphics.Color.red(pixel) > 180 && android.graphics.Color.green(pixel) > 180 && android.graphics.Color.blue(pixel) > 180) readableTextPixels++
+        }
+        Assert.assertTrue("User message text has insufficient contrast", readableTextPixels > 10)
         node("Ответ сервера").assertIsDisplayed()
         saveImage("chat")
         val runtime = (compose.activity.application as HermesApplication).runtime
