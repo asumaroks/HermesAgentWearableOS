@@ -63,11 +63,16 @@ class WearFlowTest {
         ws.send(body("jsonrpc" to "2.0", "method" to "event", "params" to mapOf("type" to type, "session_id" to sid, "payload" to payload)).toString())
     }
     @Before fun start() {
+        compose.runOnUiThread {
+            compose.activity.setTurnScreenOn(true)
+            compose.activity.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
         server.dispatcher = object : okhttp3.mockwebserver.Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse = if (request.path == "/api/ws") MockResponse().withWebSocketUpgrade(listener) else if (request.path?.startsWith("/api/pty") == true) MockResponse().withWebSocketUpgrade(ptyListener) else MockResponse().setBody("""{"auth_required":false,"auth_flows":[],"status":"ok"}""")
         }
         server.start()
         compose.runOnUiThread { (compose.activity.application as HermesApplication).runtime.forget() }
+        compose.waitUntil(20000) { runCatching { compose.onRoot().fetchSemanticsNode() }.isSuccess }
     }
     @After fun stop() {
         compose.runOnUiThread { (compose.activity.application as HermesApplication).runtime.forget() }
@@ -178,6 +183,22 @@ class WearFlowTest {
         node("Session token").performTextInput("fixture-token")
         compose.runOnUiThread { runtime.editEndpoint("https://new.example.com") }
         Assert.assertEquals("", node("Session token").fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
+    }
+    @Test fun offlineVoiceSettingsPreserveDraftWithoutConnecting() {
+        val runtime = (compose.activity.application as HermesApplication).runtime
+        node("Меню").performClick()
+        node("Настройки").performClick()
+        node("Проверить русский голос").assertIsEnabled()
+        node("Голосовой ввод").assertIsEnabled()
+        node("Черновик сообщения").performTextInput("Проверка на часах")
+        Assert.assertEquals("Проверка на часах", runtime.state.value.draft)
+        Assert.assertFalse(runtime.state.value.connected)
+        compose.activityRule.scenario.recreate()
+        Assert.assertEquals("Проверка на часах", node("Черновик сообщения").fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
+        saveImage("offline-settings")
+        node("Очистить черновик").performClick()
+        Assert.assertEquals("", runtime.state.value.draft)
+        Assert.assertFalse(runtime.state.value.connected)
     }
     private fun node(text: String): SemanticsNodeInteraction {
         compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(text))

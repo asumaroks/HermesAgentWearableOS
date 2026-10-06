@@ -106,11 +106,17 @@ fun HermesScreen(runtime: HermesRuntime, onQr: () -> Unit, onVoice: () -> Unit, 
                         "status" -> item { Panel { Text(state.serverStatus.ifBlank { "Загрузка…" }, fontSize = 12.sp) } }
                         "settings" -> {
                             item { Text(state.endpoint, color = Quiet, fontSize = 11.sp) }
+                            item { Text("Проверка русского голоса", color = Lime, fontSize = 13.sp) }
+                            item { Text("Dashboard не требуется. Голосовой ввод добавляет текст в черновик; отправка агенту выполняется отдельно.", color = Quiet, fontSize = 11.sp) }
+                            item { Action("Проверить русский голос", true) { onSpeak("Здравствуйте! Это русский голос Hermes на ваших часах.") } }
+                            item { Action("Голосовой ввод", true, onClick = onVoice) }
+                            item { Field(state.draft, runtime::draft, "Черновик сообщения", multiline = true) }
+                            item { Action("Очистить черновик", true, enabled = state.draft.isNotEmpty()) { runtime.draft("") } }
                             item { Toggle("Фоновая связь и уведомления", state.notifications, onNotifications) }
                             item { Text("Android может ограничивать работу в фоне. Принудительная остановка завершает подключение.", fontSize = 11.sp, color = Quiet) }
                             item { Action("Отключиться", true) { runtime.disconnect(); page = "chat"; step = 0 } }
                             item { Action("Забыть подключение", true) { runtime.forget(); token = ""; page = "chat"; step = 0 } }
-                            item { Text("Hermes Wear 0.1.0\nРусская речь • ваш сервер", color = Quiet, fontSize = 10.sp) }
+                            item { Text("Hermes Wear ${BuildConfig.VERSION_NAME}\nРусская речь • ваш сервер", color = Quiet, fontSize = 10.sp) }
                         }
                         else -> {
                             items(state.conversation.messages) { msg -> MessageCard(msg, onSpeak) }
