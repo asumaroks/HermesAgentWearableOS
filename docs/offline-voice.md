@@ -8,3 +8,6 @@
 
 Результат: BUILD SUCCESSFUL; 17 JVM проверок, сборка, lint (0 ошибок), новый Android сценарий на физических часах Android API 36 прошли. Тест занял несколько минут. [Снимок экрана](screenshots/offline-settings.png). APK SHA-256: a76d042fe977221062f100c7f6c7d7b48beb93becc0e5aaa7c2467770642b956.
 
+
+Полный набор на разблокированных физических часах: OK (3 tests), 63 секунды. Проверены token reset, chat/stream/approval/models/rewrite/recreation/cancellation/reconnect/PTY и offline draft. Повторные запуски на спящем устройстве не находили Compose UI; требуется предварительно разбудить и разблокировать часы. Тестовый setup удерживает экран включённым и ожидает Compose UI. Экран блокировки автоматически не обходится.
+
