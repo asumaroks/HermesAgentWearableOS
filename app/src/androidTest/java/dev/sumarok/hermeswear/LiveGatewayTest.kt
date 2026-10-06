@@ -18,6 +18,128 @@ import java.io.File
 class LiveGatewayTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 
+    private fun awaitAction(block: () -> kotlinx.coroutines.Job) {
+        lateinit var job: kotlinx.coroutines.Job
+        compose.runOnUiThread { job = block() }
+        kotlinx.coroutines.runBlocking { kotlinx.coroutines.withTimeout(30000) { job.join() } }
+    }
+
+    @Test fun savedLoginCreatesSessionAndReturnsToHistory() {
+        val address = InstrumentationRegistry.getArguments().getString("liveEndpoint").orEmpty()
+        Assume.assumeTrue(address.isNotEmpty())
+        val runtime = (compose.activity.application as HermesApplication).runtime
+        Assert.assertEquals(Endpoint.parse(address).base, Endpoint.parse(runtime.state.value.endpoint).base)
+        compose.waitUntil(60000) { runtime.state.value.connected }
+        val before = runtime.state.value
+        Assert.assertTrue(before.conversation.storedId.isNotBlank())
+        Assert.assertFalse(before.conversation.streaming)
+        try {
+            awaitAction { runtime.dismissError(); runtime.newSession() }
+            Assert.assertEquals("", runtime.state.value.error)
+            Assert.assertNotEquals(before.conversation.liveId, runtime.state.value.conversation.liveId)
+            Assert.assertTrue(runtime.state.value.conversation.messages.isEmpty())
+            Assert.assertTrue("Черновик изменился", before.draft == runtime.state.value.draft)
+        } finally {
+            awaitAction { runtime.selectSession(before.conversation.storedId) }
+        }
+        Assert.assertEquals(before.conversation.storedId, runtime.state.value.conversation.storedId)
+        Assert.assertTrue("Исходная история не восстановилась", before.conversation.messages.map { it.text } == runtime.state.value.conversation.messages.map { it.text })
+        Assert.assertTrue(runtime.state.value.connected)
+    }
+
+    @Test fun savedLoginAttachesTextFileAndReceivesNewReply() {
+        val address = InstrumentationRegistry.getArguments().getString("liveEndpoint").orEmpty()
+        Assume.assumeTrue(address.isNotEmpty())
+        val runtime = (compose.activity.application as HermesApplication).runtime
+        Assert.assertEquals(Endpoint.parse(address).base, Endpoint.parse(runtime.state.value.endpoint).base)
+        compose.waitUntil(60000) { runtime.state.value.connected }
+        val before = runtime.state.value
+        Assert.assertFalse(before.conversation.streaming)
+        val file = File(compose.activity.cacheDir, "captures/hermes-wear-acceptance.txt").apply {
+            parentFile!!.mkdirs()
+            writeText("Hermes Wear: проверочное вложение без личных данных.")
+        }
+        try {
+            compose.runOnUiThread {
+                compose.activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                runtime.dismissError()
+                runtime.draft("")
+                runtime.attach(androidx.core.content.FileProvider.getUriForFile(compose.activity, "dev.sumarok.hermeswear.files", file))
+            }
+            compose.waitUntil(30000) { runtime.state.value.draft.isNotBlank() || runtime.state.value.error.isNotEmpty() }
+            Assert.assertEquals("", runtime.state.value.error)
+            Assert.assertTrue(runtime.state.value.draft.isNotBlank())
+            val marker = "HERMES_WEAR_ACCEPTANCE_${System.currentTimeMillis()}"
+            compose.runOnUiThread {
+                runtime.draft("Проверка Hermes Wear. Ответь только $marker. Не вызывай инструменты.")
+                runtime.send(false)
+            }
+            compose.waitUntil(120000) {
+                (!runtime.state.value.conversation.streaming && runtime.state.value.conversation.messages.any { it.role == "assistant" && it.text.contains(marker) }) || runtime.state.value.error.isNotEmpty()
+            }
+            Assert.assertEquals("", runtime.state.value.error)
+            Assert.assertTrue(runtime.state.value.conversation.messages.any { it.role == "assistant" && it.text.contains(marker) })
+            Assert.assertEquals("", runtime.state.value.draft)
+        } finally {
+            file.delete()
+            compose.runOnUiThread {
+                runtime.draft(before.draft)
+                compose.activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            }
+        }
+    }
+
+    @Test fun savedLoginOpensNativeTerminal() {
+        val address = InstrumentationRegistry.getArguments().getString("liveEndpoint").orEmpty()
+        Assume.assumeTrue(address.isNotEmpty())
+        val runtime = (compose.activity.application as HermesApplication).runtime
+        Assert.assertEquals(Endpoint.parse(address).base, Endpoint.parse(runtime.state.value.endpoint).base)
+        compose.waitUntil(60000) { runtime.state.value.connected }
+        fun find(view: android.view.View): TerminalDisplay? {
+            if (view is TerminalDisplay) return view
+            if (view is android.view.ViewGroup) for (index in 0 until view.childCount) find(view.getChildAt(index))?.let { return it }
+            return null
+        }
+        val snapshot = java.util.concurrent.atomic.AtomicReference("")
+        try {
+            compose.runOnUiThread { runtime.terminal(true) }
+            compose.waitUntil(60000) {
+                compose.runOnUiThread { snapshot.set(find(compose.activity.window.decorView)?.textSnapshot().orEmpty()) }
+                snapshot.get().isNotBlank()
+            }
+            val text = snapshot.get()
+            Assert.assertFalse("Сервер не предоставил терминал", listOf("Терминал недоступен", "Терминал отключён", "Chat unavailable", "Traceback").any { text.contains(it) })
+            compose.onNodeWithText("Ввод").assertIsDisplayed()
+            compose.onNodeWithText("← Чат").performClick()
+            Assert.assertFalse(runtime.state.value.terminal)
+            Assert.assertTrue(runtime.state.value.connected)
+        } finally {
+            compose.runOnUiThread { runtime.terminal(false) }
+        }
+    }
+
+    @Test fun savedLoginLoadsSessionsModelsAndUsage() {
+        val address = InstrumentationRegistry.getArguments().getString("liveEndpoint").orEmpty()
+        Assume.assumeTrue(address.isNotEmpty())
+        val runtime = (compose.activity.application as HermesApplication).runtime
+        Assert.assertEquals(Endpoint.parse(address).base, Endpoint.parse(runtime.state.value.endpoint).base)
+        compose.waitUntil(60000) { runtime.state.value.connected }
+        val before = runtime.state.value
+        awaitAction { runtime.dismissError(); runtime.refreshSessions() }
+        Assert.assertEquals("", runtime.state.value.error)
+        Assert.assertTrue(runtime.state.value.sessions.any { it.id == before.conversation.storedId })
+        awaitAction { runtime.models() }
+        Assert.assertEquals("", runtime.state.value.error)
+        Assert.assertTrue(runtime.state.value.models.isNotEmpty())
+        Assert.assertTrue(runtime.state.value.models.all { it.id.isNotBlank() })
+        awaitAction { runtime.status() }
+        Assert.assertEquals("", runtime.state.value.error)
+        Assert.assertTrue(runtime.state.value.serverStatus.contains("Использование:"))
+        Assert.assertEquals(before.conversation.storedId, runtime.state.value.conversation.storedId)
+        Assert.assertTrue("Черновик изменился", before.draft == runtime.state.value.draft)
+        Assert.assertTrue(runtime.state.value.connected)
+    }
+
     @Test fun rotaryScrollMovesConnectedMenu() {
         val address = InstrumentationRegistry.getArguments().getString("liveEndpoint").orEmpty()
         Assume.assumeTrue(address.isNotEmpty())
