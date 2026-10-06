@@ -179,6 +179,22 @@ class WearFlowTest {
         compose.runOnUiThread { runtime.editEndpoint("https://new.example.com") }
         Assert.assertEquals("", node("Session token").fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
     }
+    @Test fun offlineVoiceSettingsPreserveDraftWithoutConnecting() {
+        val runtime = (compose.activity.application as HermesApplication).runtime
+        node("Меню").performClick()
+        node("Настройки").performClick()
+        node("Проверить русский голос").assertIsEnabled()
+        node("Голосовой ввод").assertIsEnabled()
+        node("Черновик сообщения").performTextInput("Проверка на часах")
+        Assert.assertEquals("Проверка на часах", runtime.state.value.draft)
+        Assert.assertFalse(runtime.state.value.connected)
+        compose.activityRule.scenario.recreate()
+        Assert.assertEquals("Проверка на часах", node("Черновик сообщения").fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
+        saveImage("offline-settings")
+        node("Очистить черновик").performClick()
+        Assert.assertEquals("", runtime.state.value.draft)
+        Assert.assertFalse(runtime.state.value.connected)
+    }
     private fun node(text: String): SemanticsNodeInteraction {
         compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(text))
         return compose.onNodeWithText(text)
