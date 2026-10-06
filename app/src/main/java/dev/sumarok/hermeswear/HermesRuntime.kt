@@ -13,6 +13,8 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.selects.select
+import java.io.IOException
 import java.util.Base64
 
 data class SessionRow(val id: String, val title: String)
@@ -110,7 +112,7 @@ class HermesRuntime(private val context: Context) {
                 val client = GatewayClient()
                 var events: Job? = null
                 try {
-                    mutable.update { it.copy(phase = if (attempt == 0) "Подключение…" else "Восстановление связи…", connecting = true) }
+                    mutable.update { it.copy(phase = if (attempt == 0) "Подключение…" else "Восстановление связи…", connecting = true, error = "") }
                     if (saved.credential.refreshToken.isNotEmpty() && saved.credential.expiresAt <= System.currentTimeMillis() / 1000 + 60) {
                         val refreshed = auth.refresh(ep, saved.credential)
                         saved = saved.copy(credential = refreshed); persist()
@@ -132,7 +134,12 @@ class HermesRuntime(private val context: Context) {
                     }
                     client.connect(url, headers)
                     gateway = client
-                    withTimeout(20000) { ready.await() }
+                    withTimeout(20000) {
+                        select<Unit> {
+                            gone.onAwait { throw IOException("Gateway отключился до завершения подключения") }
+                            ready.onAwait { }
+                        }
+                    }
                     client.call("client.capabilities", body("server_requests" to true))
                     val result = if (saved.session.isNotEmpty()) {
                         try { client.call("session.resume", body("session_id" to saved.session)) }
@@ -144,6 +151,9 @@ class HermesRuntime(private val context: Context) {
                     refreshSessions()
                     acknowledgeApprovals()
                     gone.await()
+                } catch (e: TimeoutCancellationException) {
+                    ensureActive()
+                    error("Сервер не ответил вовремя. Повторяем подключение.")
                 } catch (e: CancellationException) { throw e }
                 catch (e: Exception) {
                     if (e is HttpFailure && e.status in setOf(401, 403)) {

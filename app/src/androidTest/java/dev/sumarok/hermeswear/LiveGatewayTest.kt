@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.lifecycle.Lifecycle
 import dev.sumarok.hermeswear.core.Endpoint
 import org.junit.Assert
 import org.junit.Assume
@@ -15,6 +16,28 @@ import java.io.File
 
 class LiveGatewayTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
+
+    @Test fun backgroundConnectionSurvivesActivityStop() {
+        val address = InstrumentationRegistry.getArguments().getString("liveEndpoint").orEmpty()
+        Assume.assumeTrue(address.isNotEmpty())
+        val runtime = (compose.activity.application as HermesApplication).runtime
+        Assert.assertEquals(Endpoint.parse(address).base, Endpoint.parse(runtime.state.value.endpoint).base)
+        compose.waitUntil(60000) { runtime.state.value.connected }
+        val before = runtime.state.value
+        try {
+            compose.runOnUiThread { runtime.notifications(true) }
+            compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+            Thread.sleep(25000)
+            Assert.assertTrue(runtime.state.value.error, runtime.state.value.connected)
+            Assert.assertEquals(before.conversation.storedId, runtime.state.value.conversation.storedId)
+            Assert.assertEquals(before.draft, runtime.state.value.draft)
+            compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+            compose.waitUntil(10000) { runtime.state.value.connected }
+        } finally {
+            compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+            compose.runOnUiThread { runtime.notifications(before.notifications) }
+        }
+    }
 
     @Test fun savedLoginRestoresRealReply() {
         val address = InstrumentationRegistry.getArguments().getString("liveEndpoint").orEmpty()
