@@ -1,2 +1,4 @@
 -keepattributes Signature
+-keep class dev.sumarok.hermeswear.SavedConnection { *; }
+-keep class dev.sumarok.hermeswear.core.Credential { *; }
 -keepclassmembers class * { @android.webkit.JavascriptInterface <methods>; }

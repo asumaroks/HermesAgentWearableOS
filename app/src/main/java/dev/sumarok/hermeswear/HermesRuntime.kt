@@ -68,6 +68,7 @@ class HermesRuntime(private val context: Context) {
     private fun persist() { store.save(saved) }
     private fun endpoint(): Endpoint {
         val ep = Endpoint.parse(state.value.endpoint)
+        require(ep.secure || BuildConfig.ALLOW_INSECURE_HTTP) { "Версия Google Play требует HTTPS-адрес Dashboard" }
         require(ep.secure || state.value.allowHttp) { "Для HTTP включите согласие на незашифрованное подключение" }
         return ep
     }
@@ -77,6 +78,7 @@ class HermesRuntime(private val context: Context) {
         mutable.update { it.copy(authRequired = status.bool("auth_required"), nativeAuth = status.array("auth_flows").any { f -> f.isJsonPrimitive && f.asString == "native_pkce" }, serverStatus = "Dashboard доступен") }
     }
     fun connect(sessionToken: String = "") {
+        if (sessionToken.isNotEmpty() && !BuildConfig.ALLOW_MANUAL_TOKEN) { error("Используйте вход через браузер"); return }
         val ep = runCatching { endpoint() }.getOrElse { error(it.message.orEmpty()); return }
         if (saved.endpoint != ep.base) saved = SavedConnection(endpoint = ep.base, notifications = state.value.notifications, allowHttp = state.value.allowHttp, draft = state.value.draft)
         if (sessionToken.isNotEmpty()) saved = saved.copy(credential = Credential(sessionToken = sessionToken))

@@ -6,6 +6,8 @@ import android.graphics.Paint
 import android.graphics.Typeface
 import android.view.View
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -22,7 +24,7 @@ import okio.ByteString
 import java.util.concurrent.TimeUnit
 
 class TerminalDisplay(context: Context) : View(context) {
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.MONOSPACE; textSize = 10 * resources.displayMetrics.scaledDensity }
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.MONOSPACE; textSize = 12 * resources.displayMetrics.scaledDensity }
     private val cellWidth = paint.measureText("M")
     private val cellHeight = paint.fontSpacing
     var send: (ByteArray) -> Unit = {}
@@ -103,23 +105,29 @@ fun TerminalPane(runtime: HermesRuntime, modifier: Modifier) {
     }
     Column(modifier) {
         AndroidView(factory = { display }, modifier = Modifier.fillMaxWidth().weight(1f).padding(horizontal = 12.dp))
-        Row(Modifier.fillMaxWidth().height(30.dp), horizontalArrangement = Arrangement.Center) {
-            TextButton(onClick = { editing = true }, contentPadding = PaddingValues(2.dp)) { Text("Ввод", fontSize = 10.sp) }
-            TextButton(onClick = { send("\u0003") }, contentPadding = PaddingValues(2.dp)) { Text("Ctrl+C", fontSize = 10.sp) }
-            TextButton(onClick = { send("\u001b") }, contentPadding = PaddingValues(2.dp)) { Text("Esc", fontSize = 10.sp) }
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), horizontalArrangement = Arrangement.Center) {
+            TextButton(onClick = { editing = true }, modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp), contentPadding = PaddingValues(2.dp)) { Text("Ввод", fontSize = 12.sp) }
+            TextButton(onClick = { send("\u0003") }, modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp), contentPadding = PaddingValues(2.dp)) { Text("Ctrl+C", fontSize = 12.sp) }
+            TextButton(onClick = { send("\u001b") }, modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp), contentPadding = PaddingValues(2.dp)) { Text("Esc", fontSize = 12.sp) }
         }
     }
-    if (editing) androidx.compose.ui.window.Dialog(onDismissRequest = { editing = false }) {
-        Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)) {
-            Column(Modifier.padding(12.dp)) {
-                OutlinedTextField(input, { input = it }, singleLine = true, modifier = Modifier.fillMaxWidth(), label = { Text("Ввод терминала", fontSize = 9.sp) }, textStyle = androidx.compose.ui.text.TextStyle(fontSize = 11.sp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                    TextButton(onClick = { send(input + "\r"); input = ""; editing = false }, contentPadding = PaddingValues(4.dp)) { Text("Enter", fontSize = 10.sp) }
-                    TextButton(onClick = { editing = false }, contentPadding = PaddingValues(4.dp)) { Text("Отмена", fontSize = 10.sp) }
+    if (editing) androidx.compose.ui.window.Dialog(onDismissRequest = { editing = false }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        val controls = rememberLazyListState()
+        Surface(Modifier.fillMaxSize(), color = androidx.compose.ui.graphics.Color.Black) {
+            Box {
+            LazyColumn(state = controls, modifier = Modifier.fillMaxSize().imePadding(), contentPadding = PaddingValues(horizontal = 22.dp, vertical = 36.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                item { OutlinedTextField(input, { input = it }, singleLine = true, modifier = Modifier.fillMaxWidth(), label = { Text("Ввод терминала", fontSize = 12.sp) }, textStyle = androidx.compose.ui.text.TextStyle(fontSize = 12.sp)) }
+                item { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                    TextButton(onClick = { send(input + "\r"); input = ""; editing = false }, modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp), contentPadding = PaddingValues(4.dp)) { Text("Enter", fontSize = 12.sp) }
+                    TextButton(onClick = { editing = false }, modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp), contentPadding = PaddingValues(4.dp)) { Text("Отмена", fontSize = 12.sp) }
+                } }
+                listOf("←" to "\u001b[D", "↑" to "\u001b[A", "↓" to "\u001b[B", "→" to "\u001b[C", "Tab" to "\t").chunked(3).forEach { buttons ->
+                    item { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                        buttons.forEach { (label, sequence) -> TextButton(onClick = { send(sequence) }, contentPadding = PaddingValues(2.dp), modifier = Modifier.size(48.dp)) { Text(label, fontSize = 12.sp) } }
+                    } }
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                    listOf("←" to "\u001b[D", "↑" to "\u001b[A", "↓" to "\u001b[B", "→" to "\u001b[C", "Tab" to "\t").forEach { (label, sequence) -> TextButton(onClick = { send(sequence) }, contentPadding = PaddingValues(2.dp), modifier = Modifier.width(28.dp)) { Text(label, fontSize = 10.sp) } }
-                }
+            }
+            androidx.wear.compose.material.PositionIndicator(lazyListState = controls)
             }
         }
     }

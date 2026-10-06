@@ -23,7 +23,7 @@ internal fun QuestionCard(q: Question, runtime: HermesRuntime, device: (Question
             }
             "clarify" -> Clarify(q, runtime)
             "device.location", "device.camera", "device.screen" -> {
-                Text(when(q.method) { "device.location" -> "Приблизительная позиция будет передана агенту."; "device.camera" -> "Откроется системная камера. Снимок будет передан агенту."; else -> "Android запросит разрешение. Через 4 секунды будет снят один кадр." }, fontSize = 11.sp)
+                Text(when(q.method) { "device.location" -> "Приблизительная позиция будет передана агенту."; "device.camera" -> "Откроется системная камера. Снимок будет передан агенту."; else -> "Android запросит разрешение. Через 4 секунды будет снят один кадр." }, fontSize = 12.sp)
                 Action("Разрешить один раз") { device(q) }
                 Action("Отказать", true) { runtime.dismissDevice(q) }
             }

@@ -99,6 +99,16 @@ class WearFlowTest {
         compose.waitUntil(5000) { position() < editing }
         Assert.assertEquals("Прокрутка и ввод", (compose.activity.application as HermesApplication).runtime.state.value.draft)
     }
+    @Test fun wearSwipeBackKeepsDraftAndShowsScrollIndicator() {
+        node("Меню").performClick()
+        node("Настройки").performClick()
+        node("Черновик сообщения").performTextInput("Черновик для публикации")
+        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(0)
+        compose.onRoot().performTouchInput { swipeRight() }
+        compose.waitUntil(5000) { compose.onAllNodesWithText("Ваш агент. На запястье.").fetchSemanticsNodes().isNotEmpty() }
+        Assert.assertEquals("Черновик для публикации", (compose.activity.application as HermesApplication).runtime.state.value.draft)
+        compose.onNodeWithTag("wear-position-indicator").assertExists()
+    }
     private fun rotary(delta: Float) {
         compose.runOnUiThread {
             val pointer = android.view.MotionEvent.PointerProperties().apply { id = 0 }
@@ -202,6 +212,8 @@ class WearFlowTest {
         Assert.assertTrue(terminalText.get(), terminalText.get().contains("hermes-pty-fixture"))
         compose.onNodeWithText("Ввод").performClick()
         compose.onNodeWithText("Ввод терминала").performTextInput("fixture-input")
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Enter"))
+        compose.onNodeWithText("Enter").assertHeightIsAtLeast(48.dp)
         compose.onNodeWithText("Enter").performClick()
         compose.waitUntil(5000) { ptyInputs.any { it == "fixture-input\r" } }
         val backImage = compose.onNodeWithText("← Чат").captureToImage().asAndroidBitmap()
