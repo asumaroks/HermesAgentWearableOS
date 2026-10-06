@@ -5,6 +5,7 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
@@ -82,6 +83,7 @@ class WearFlowTest {
     }
     @Test fun connectChatApprovalAndSessionMenuWorkOnRoundWearScreen() {
         saveImage("connect")
+        node("Далее").assertHeightIsAtLeast(48.dp)
         node("Адрес Dashboard").performTextInput(server.url("/").toString())
         compose.runOnUiThread { (compose.activity.application as HermesApplication).runtime.allowHttp(true) }
         node("Далее").performClick()
@@ -146,6 +148,8 @@ class WearFlowTest {
         compose.waitUntil(15000) { calls.any { it.string("method") == "session.resume" } && runtime.state.value.connected }
         Assert.assertEquals("stored", calls.first { it.string("method") == "session.resume" }.obj("params").string("session_id"))
         node("Меню").performClick()
+        node("Сессии").assertHeightIsAtLeast(48.dp)
+        saveImage("menu")
         node("Сессии").performClick()
         compose.waitUntil(10000) { (compose.activity.application as HermesApplication).runtime.state.value.sessions.isNotEmpty() }
         node("Тестовая сессия").assertIsDisplayed()
@@ -190,6 +194,7 @@ class WearFlowTest {
     @Test fun offlineVoiceSettingsPreserveDraftWithoutConnecting() {
         val runtime = (compose.activity.application as HermesApplication).runtime
         node("Меню").performClick()
+        node("Настройки").assertHeightIsAtLeast(48.dp)
         node("Настройки").performClick()
         node("Проверить русский голос").assertIsEnabled()
         node("Голосовой ввод").assertIsEnabled()
